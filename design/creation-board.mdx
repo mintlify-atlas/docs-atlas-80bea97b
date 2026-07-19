@@ -1,0 +1,255 @@
+---
+title: "Creation Board Design and Component Specification"
+sidebarTitle: "Creation Board"
+description: "UX and component spec for the /creation sticky-note waterfall: card layout, color system, entry stacking, CardID aggregation, and Feishu form integration."
+---
+
+The Creation Board (`/creation`) is the community layer of HNU-TimeLetter — a public display wall where any member can see, browse, and extend the pool of shared galgame scene proposals that feed the project's AIGC pipeline. Unlike the main exhibition on the homepage, the Creation Board is not about finished works; it is a living draft table of creative impulses, continuously growing as the community adds new ideas on top of existing ones. The design reflects this: sticky notes on grid paper rather than a polished gallery.
+
+## Page Goal
+
+The board serves three concrete purposes:
+
+1. **Aggregate inspiration** — surface proposals that would otherwise stay buried in chat history.
+2. **Enable extension** — let any visitor directly add a new idea to an existing card thread without re-explaining context.
+3. **Lower coordination cost** — the production team can pick up, cross-reference, and build on proposals without running a separate collection round.
+
+The page is a read-and-extend experience, not a submission form. The Feishu multi-dimensional table remains the single source for data entry.
+
+## Page Structure
+
+The layout is deliberately minimal: a compact title zone, then an uninterrupted sticky-note waterfall filling the rest of the viewport.
+
+### Title Zone
+
+- Page title: **创作公示板**
+- Sub-caption: one line explaining "these are community-contributed ideas — feel free to add on top of any existing card."
+- The title zone is deliberately shallow — it must not push the first row of cards below the fold.
+
+### Sticky-Note Waterfall
+
+The main body is a **masonry / waterfall** grid with a lightweight grid-line background. The grid lines evoke a draft sketchpad or planning board. They must be subtle enough not to compete with card content.
+
+**Responsive column counts**:
+
+| Viewport | Columns |
+|---|---|
+| Desktop (≥ 1280 px) | 4–5 |
+| Tablet (768 px – 1279 px) | 3 |
+| Mobile (< 768 px) | 1–2 |
+
+Cards vary in height based on how many entries they contain, creating the natural high-low rhythm of a shared workspace wall. There is no pagination, no tab switching — one continuous vertical scroll.
+
+---
+
+## Data Model
+
+### CardID Aggregation
+
+All raw records from the Feishu table are keyed by `CardID` (e.g., `CARD001`). Multiple records sharing the same `CardID` belong to the same "idea thread" and are grouped into a single `CreationCard` for display. This is intentional design — repeated `CardID` values are not duplicate data.
+
+The aggregation happens at the page-rendering layer after reading `src/data/creation-board.json`.
+
+### TypeScript Types
+
+```ts
+/** The primary render unit in the waterfall — one card per CardID */
+interface CreationCard {
+  /** Unique card identifier, sourced from CardID field */
+  id: string
+  /** Business-facing card number (e.g. "CARD001") */
+  cardId: string
+  /** Pre-assembled "新增创意" Feishu form URL with CardID pre-filled */
+  addIdeaUrl: string
+  /** All stacked entries belonging to this CardID, in submission order */
+  entries: CreationEntry[]
+}
+
+/** One raw record from the Feishu table, displayed as a single stacked item */
+interface CreationEntry {
+  /** Feishu record_id */
+  id: string
+  /** Parent card's CardID */
+  cardId: string
+  /** Display author: prefers 你的昵称; falls back to 提交人.name */
+  author: string
+  /** Single capsule tag: 灵感 | 故事 | 画面描述 | 参考图 | 其他 */
+  tags: string
+  /** Text content (文本 field); also holds OSS URLs when tag = 参考图 */
+  content: string
+  /** Image URLs (OSS-hosted); populated when tag = 参考图 */
+  images: string[]
+  /** ISO timestamp from 提交时间 */
+  createdAt: string
+}
+```
+
+### Card Header Info
+
+In addition to `creation-board.json`, `src/data/creation-board-headers.json` stores per-card header metadata. This drives the header section rendered at the top of each card:
+
+```ts
+interface CardHeaderInfo {
+  cardId: string
+  location: string    // Campus location associated with this idea thread
+  character: string   // Character name(s) referenced in the thread
+  sortOrder: number   // Controls display order in the waterfall
+}
+```
+
+### Entry Display Rules
+
+```
+if (tags === "参考图" && images.length > 0)
+  → render images grid
+else if (tags === "参考图" && images.length === 0)
+  → fall back to content text
+else
+  → render content text
+```
+
+---
+
+## Card Design
+
+### Overall Visual
+
+Each card looks like a **sticky note taped to a draft sketchpad**, not a polished information panel. Key visual properties:
+
+| Property | Value |
+|---|---|
+| Corner radius | **0** — square corners, no border-radius |
+| Background | Random low-saturation macaron color (one hue per card, consistent across all entries inside) |
+| Shadow | Light drop shadow at rest; slightly heavier on hover to convey lift |
+| Slight tilt | Cards may have a very small random rotation (kept within ±1–2 deg) for the bulletin-board feel, but must not impair readability |
+
+The macaron palette is constrained to low-saturation, legible pastels. High-saturation neon sticky-note walls are explicitly excluded. The color is assigned once per `CardID` and does not change between page loads (derive it deterministically from the `cardId` string).
+
+### Card Header
+
+The top section of each card renders the `CardHeaderInfo` — location, character name — giving visitors an instant topical anchor before reading any entries.
+
+### "新增创意" Button
+
+Every card carries a persistent white **新增创意** button in the **top-right corner**:
+
+- Always visible — does not appear only on hover.
+- Occupies its own reserved space; it must never overlap the first entry's tag pill.
+- Style: white background, neutral border, `Ink Strong` text — deliberately **not** the primary red, to avoid competing with entry content.
+- Click action: opens the Feishu form in a new tab with `CardID` pre-filled.
+
+URL template:
+```
+https://himematsu.feishu.cn/share/base/form/shrcnhSnlbEAclIwPC770VdOmWf?hide_CardID=1&prefill_CardID={{CardID}}
+```
+
+### Entry Layout (Stacked Items)
+
+Inside each card, entries are stacked vertically in submission order with a clear but understated divider between them. Each entry has a fixed anatomy:
+
+```
+┌─────────────────────────────────────────┐
+│ author (top-left)     [tag pill] (top-right) │
+│                                         │
+│  content text  —or—  images grid        │
+└─────────────────────────────────────────┘
+```
+
+- `author`: plain text, `Ink Muted` color, small size.
+- `tags`: a single pill capsule. Use `Neutral Light` or `Surface Strong` as background; `Primary Deep` or `Ink Strong` as text. The pill uses `--radius-pill` (999 px).
+- `content` / `images`: full width within the entry; images display in a responsive grid.
+
+All entries within a card are visible by default — no collapse in the first release.
+
+---
+
+## Interaction Principles
+
+### Default Mode: Scan-read
+
+The waterfall is primarily a scanning surface. Visitors should be able to extract the key idea from each card at a glance, without clicking anything.
+
+### Click to Full-read
+
+Clicking a card transitions it to an expanded full-read state. If the implementation cost of a modal is high in the initial release, an inline expand (card grows to show all content) is an acceptable MVP alternative.
+
+### Animation Constraints
+
+| Interaction | Animation |
+|---|---|
+| Card hover | Light lift (translate Y −2 to −4 px), shadow deepens — no spring bounce |
+| Card click / expand | Smooth height expand; opacity in for newly visible content |
+| Entry divider | Static; no animated separators |
+| Page load | Cards stagger-fade in from below (small `y` offset, `opacity 0→1`), entry delay ~40 ms per card |
+
+Strong elastic bounce, heavy parallax, and large-scale transforms are excluded from this page.
+
+---
+
+## Data Source and API
+
+### Local Static Files
+
+```
+src/data/creation-board.json          ← flat array of CreationEntry records
+src/data/creation-board-headers.json  ← array of CardHeaderInfo records
+```
+
+### Read Endpoint
+
+The `/api/creation-board` GET route aggregates both files at request time and returns the full `CreationCard[]` array ready for rendering. Pages do not call the Feishu API directly.
+
+### Sync Flow
+
+```
+Feishu 揭示板 table
+  → sync script (extends existing sync-feishu.ts or dedicated script)
+      → downloads image attachments
+      → uploads to Alibaba Cloud OSS
+      → writes OSS URLs back to 文本 field
+      → writes creation-board.json
+  → /api/creation-board reads local file
+  → /creation page renders cards
+```
+
+<Tip>
+The Feishu automation webhook at `/api/admin/sync/webhook` (POST) can trigger a real-time resync whenever a new record is submitted to the Feishu table. This eliminates the need for a periodic cron job during active community contribution periods — new cards appear on the site within seconds of a Feishu form submission.
+</Tip>
+
+---
+
+## Component Architecture
+
+Suggested component split under `src/components/creation/`:
+
+| Component | Responsibility |
+|---|---|
+| `CreationBoardPage` | Page root, fetches data, passes `CreationCard[]` to masonry |
+| `CreationBoardHeader` | Title zone with page title and sub-caption |
+| `CreationMasonry` | Waterfall/masonry grid container, handles responsive column count |
+| `CreationNoteCard` | Single sticky-note card — renders header info, "新增创意" button, and stacked entries |
+| `CreationNoteEntry` | Single stacked entry — author, tag pill, content or images |
+
+Route file: `src/app/creation/page.tsx`
+
+---
+
+## State Design
+
+| State | Handling |
+|---|---|
+| **Loading** | Paper-texture skeleton placeholders — not generic gray bars |
+| **Empty** | Clear message: "当前还没有公开灵感，欢迎先在群内发起第一条共创提案" |
+| **Extra-long content** | Either card auto-expands (waterfall recalculates) or content truncates with an expand control; waterfall layout must remain stable either way |
+
+---
+
+## Site Frame Compliance
+
+The Creation Board, like all routes, lives inside the site's `5px` white viewport frame. Specific requirements:
+
+- The grid-line background must not bleed outside the `16px` inner-border-radius clip.
+- Any fixed-position loading overlay (`src/app/creation/loading.tsx`) must use the `site-frame-fixed` shared class instead of raw `fixed inset-0`.
+- The waterfall container respects the `5px` frame inset on all sides.
+
+See the [Visual Spec](/design/visual-spec) for the full site-frame token values.

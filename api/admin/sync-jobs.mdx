@@ -1,0 +1,421 @@
+---
+title: "Sync Job Management API"
+sidebarTitle: "Sync Jobs"
+description: "CRUD for HNU-TimeLetter sync jobs: list history, create a new Feishu sync job, fetch job detail and step-level results, and tail execution logs."
+---
+
+The sync jobs API manages the full lifecycle of Feishu data sync tasks. Each job pulls records from Feishu Bitable and writes them to JSON output files under `src/data/`. The frontend reads those files through the public runtime API (`/api/content`, `/api/contributors`, `/api/creation-board`) at request time — no build or server restart is needed after a sync completes.
+
+<Note>
+  All sync jobs execute **asynchronously**. A `202 Accepted` response means the job has been queued successfully — it does not mean the sync has finished. Poll `GET /api/admin/sync/jobs/:jobId` or stream `GET /api/admin/sync/jobs/:jobId/logs` to track progress.
+</Note>
+
+## Enum reference
+
+### SyncJobKind
+
+| Value | Description |
+|---|---|
+| `sync-data` | Pull records from Feishu Bitable and write JSON output files to `src/data/`. |
+
+### SyncJobStatus
+
+| Value | Description |
+|---|---|
+| `queued` | Job has been created and is waiting to run. |
+| `running` | Job is actively executing. |
+| `success` | All tables synced successfully. |
+| `partial_success` | Some tables failed, but output files were still written. |
+| `failed` | Job failed; output files were not updated. |
+| `canceled` | Job was canceled before completion. |
+
+### SyncStepStatus
+
+| Value | Description |
+|---|---|
+| `pending` | Step is waiting to be executed. |
+| `running` | Step is currently executing. |
+| `success` | Step completed without issues. |
+| `success_with_warnings` | Step completed but some records had non-fatal issues. |
+| `skipped` | Step was skipped due to missing dependencies or an earlier termination. |
+| `failed` | Step failed. |
+
+### DependencyMode
+
+| Value | Description |
+|---|---|
+| `read_local` | **(Default)** Sync only the selected tables; read dependency data from local output files. |
+| `run_dependencies` | Automatically run dependency tables before the selected tables. |
+| `strict` | Fail immediately if a dependency is missing — no local read, no automatic run. |
+
+---
+
+## GET /api/admin/sync/jobs
+
+Returns a paginated list of sync job records, sorted by `createdAt` descending (most recent first).
+
+**Authentication:** `admin_auth` cookie required.
+
+### Query parameters
+
+<ParamField query="limit" type="number" default="20">
+  Maximum number of records to return. Accepted range: `1` – `100`.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="items" type="SyncJobRecord[]" required>
+  Array of sync job records sorted newest-first.
+
+  <Expandable title="SyncJobRecord fields">
+    <ResponseField name="jobId" type="string" required>
+      Unique job identifier. Format: `sync_{YYYYMMDDHHmmss}_{random6}` (e.g. `sync_20260430100000_ab12cd`).
+    </ResponseField>
+    <ResponseField name="kind" type="SyncJobKind" required>
+      Job type. Currently always `"sync-data"`.
+    </ResponseField>
+    <ResponseField name="status" type="SyncJobStatus" required>
+      Current lifecycle status of the job.
+    </ResponseField>
+    <ResponseField name="tables" type="SyncTableKey[]" required>
+      The table keys originally requested for this job.
+    </ResponseField>
+    <ResponseField name="effectiveTables" type="SyncTableKey[]" required>
+      The table keys actually executed, after dependency resolution.
+    </ResponseField>
+    <ResponseField name="dependencyMode" type="DependencyMode" required>
+      How dependency tables were handled for this job.
+    </ResponseField>
+    <ResponseField name="includeAssets" type="boolean" required>
+      Whether attachment processing and OSS URL back-fill were enabled for this job.
+    </ResponseField>
+    <ResponseField name="continueOnTableError" type="boolean" required>
+      Whether the job continued executing remaining tables after a single-table failure.
+    </ResponseField>
+    <ResponseField name="triggeredBy" type="string" required>
+      Source label indicating what triggered the job (e.g. `"admin-ui"`, `"scheduler"`, `"webhook"`).
+    </ResponseField>
+    <ResponseField name="note" type="string" required>
+      Optional human-readable note attached to the job at creation time.
+    </ResponseField>
+    <ResponseField name="createdAt" type="string" required>
+      ISO 8601 timestamp when the job record was created.
+    </ResponseField>
+    <ResponseField name="startedAt" type="string | null" required>
+      ISO 8601 timestamp when execution began. `null` if the job has not yet started.
+    </ResponseField>
+    <ResponseField name="syncedAt" type="string | null" required>
+      ISO 8601 timestamp when the Feishu data fetch completed and files were written. `null` if not yet reached.
+    </ResponseField>
+    <ResponseField name="finishedAt" type="string | null" required>
+      ISO 8601 timestamp when the job reached a terminal status. `null` if still running or queued.
+    </ResponseField>
+    <ResponseField name="durationMs" type="number | null" required>
+      Total execution time in milliseconds. `null` if the job has not finished.
+    </ResponseField>
+    <ResponseField name="steps" type="SyncJobStep[]" required>
+      Per-table step results. See `GET /api/admin/sync/jobs/:jobId` for the expanded structure.
+    </ResponseField>
+    <ResponseField name="summary" type="object | null" required>
+      Aggregate record counts and files written across all steps. `null` if the job has not finished.
+
+      <Expandable title="summary fields">
+        <ResponseField name="summary.totalRecords" type="number" required>Total records processed across all tables.</ResponseField>
+        <ResponseField name="summary.successRecords" type="number" required>Records written successfully.</ResponseField>
+        <ResponseField name="summary.skippedRecords" type="number" required>Records skipped (e.g. missing required fields).</ResponseField>
+        <ResponseField name="summary.failedRecords" type="number" required>Records that failed to process.</ResponseField>
+        <ResponseField name="summary.locationCount" type="number">Number of location records written (populated when `locations` table is included).</ResponseField>
+        <ResponseField name="summary.storyCount" type="number">Number of story records written (populated when `stories` table is included).</ResponseField>
+        <ResponseField name="summary.filesWritten" type="string[]" required>Relative paths of every JSON file updated by this job.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="warnings" type="string[]" required>
+      Aggregated non-fatal warning messages from all steps.
+    </ResponseField>
+    <ResponseField name="errors" type="string[]" required>
+      Aggregated error messages from all steps.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### curl example
+
+```bash
+curl -X GET "https://himematsu.cn/api/admin/sync/jobs?limit=10" \
+  --cookie "admin_auth=<YOUR_SESSION_COOKIE>"
+```
+
+---
+
+## POST /api/admin/sync/jobs
+
+Creates a new sync job and immediately queues it for background execution. The response is returned as soon as the job is queued — before any Feishu API calls are made.
+
+**Authentication:** `admin_auth` cookie required.
+
+### Request body
+
+<ParamField body="kind" type="SyncJobKind">
+  Job type. Defaults to the value from the scheduler configuration. Currently the only accepted value is `"sync-data"`.
+</ParamField>
+
+<ParamField body="tables" type="SyncTableKey[]">
+  Which tables to sync in this job. Defaults to `config.defaultTables` when omitted. Cannot be an empty array.
+</ParamField>
+
+<ParamField body="dependencyMode" type="DependencyMode" default="read_local">
+  Controls how tables that other selected tables depend on are handled. See the [DependencyMode enum](#dependencymode) above.
+</ParamField>
+
+<ParamField body="includeAssets" type="boolean" default="true">
+  When `true`, attachment files are downloaded and their OSS URLs are back-filled into the output JSON.
+</ParamField>
+
+<ParamField body="continueOnTableError" type="boolean" default="false">
+  When `true`, a failure in one table step does not abort the remaining steps.
+</ParamField>
+
+<ParamField body="triggeredBy" type="string" default="admin-ui">
+  A free-form label identifying the caller. Stored in the job record for auditing.
+</ParamField>
+
+<ParamField body="note" type="string">
+  Optional human-readable note stored with the job record (e.g. `"手动刷新首页内容"`).
+</ParamField>
+
+### Responses
+
+**`202 Accepted`** — Job was queued successfully.
+
+```json
+{
+  "jobId": "sync_20260430100000_ab12cd",
+  "status": "queued",
+  "kind": "sync-data",
+  "tables": ["locations", "stories"],
+  "effectiveTables": ["locations", "stories"],
+  "createdAt": "2026-04-30T10:00:00.000Z"
+}
+```
+
+**`409 Conflict`** — Another sync job is already running. Wait for it to finish before creating a new one.
+
+```json
+{
+  "message": "已有同步任务正在执行",
+  "currentJobId": "sync_20260430095900_xy99zz"
+}
+```
+
+**`400 Bad Request`** — One or more table keys are not valid `SyncTableKey` values.
+
+```json
+{ "message": "不支持的同步表: unknown_table" }
+```
+
+### curl example
+
+```bash
+curl -X POST https://himematsu.cn/api/admin/sync/jobs \
+  --cookie "admin_auth=<YOUR_SESSION_COOKIE>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "tables": ["locations", "stories"],
+    "dependencyMode": "read_local",
+    "includeAssets": true,
+    "note": "手动刷新首页内容"
+  }'
+```
+
+---
+
+## GET /api/admin/sync/jobs/:jobId
+
+Returns the full `SyncJobRecord` for a single job, including the expanded `steps` array with per-table results.
+
+**Authentication:** `admin_auth` cookie required.
+
+### Path parameters
+
+<ParamField path="jobId" type="string" required>
+  The job identifier returned when the job was created. Format: `sync_{YYYYMMDDHHmmss}_{random6}` (e.g. `sync_20260430100000_ab12cd`).
+</ParamField>
+
+### Response fields
+
+The top-level object matches the `SyncJobRecord` shape described under `GET /api/admin/sync/jobs`. The `steps` array is always fully expanded here.
+
+<ResponseField name="steps" type="SyncJobStep[]" required>
+  One entry per table included in the job.
+
+  <Expandable title="SyncJobStep fields">
+    <ResponseField name="step" type="string" required>
+      The `SyncTableKey` this step processed (e.g. `"locations"`).
+    </ResponseField>
+    <ResponseField name="status" type="SyncStepStatus" required>
+      Execution status of this individual step.
+    </ResponseField>
+    <ResponseField name="startedAt" type="string | null" required>
+      ISO 8601 timestamp when this step began. `null` if not yet started.
+    </ResponseField>
+    <ResponseField name="finishedAt" type="string | null" required>
+      ISO 8601 timestamp when this step finished. `null` if not yet finished.
+    </ResponseField>
+    <ResponseField name="summary" type="object | null" required>
+      Record counts and output files for this step.
+
+      <Expandable title="step summary fields">
+        <ResponseField name="summary.totalRecords" type="number" required>Records fetched from Feishu for this table.</ResponseField>
+        <ResponseField name="summary.successRecords" type="number" required>Records written successfully.</ResponseField>
+        <ResponseField name="summary.skippedRecords" type="number" required>Records skipped due to missing fields or filters.</ResponseField>
+        <ResponseField name="summary.failedRecords" type="number" required>Records that failed to process.</ResponseField>
+        <ResponseField name="summary.filesWritten" type="string[]" required>Output files updated by this step.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="warnings" type="string[]" required>
+      Non-fatal warnings for this step (e.g. missing optional fields on individual records).
+    </ResponseField>
+    <ResponseField name="errors" type="string[]" required>
+      Error messages for this step.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "jobId": "sync_20260430100000_ab12cd",
+  "kind": "sync-data",
+  "status": "success",
+  "tables": ["locations", "stories"],
+  "effectiveTables": ["locations", "stories"],
+  "dependencyMode": "read_local",
+  "includeAssets": true,
+  "continueOnTableError": false,
+  "triggeredBy": "admin-ui",
+  "note": "",
+  "createdAt": "2026-04-30T10:00:00.000Z",
+  "startedAt": "2026-04-30T10:00:00.200Z",
+  "syncedAt": "2026-04-30T10:01:30.000Z",
+  "finishedAt": "2026-04-30T10:01:30.000Z",
+  "durationMs": 90000,
+  "steps": [
+    {
+      "step": "locations",
+      "status": "success",
+      "startedAt": "2026-04-30T10:00:00.500Z",
+      "finishedAt": "2026-04-30T10:00:45.000Z",
+      "summary": {
+        "totalRecords": 5,
+        "successRecords": 5,
+        "skippedRecords": 0,
+        "failedRecords": 0,
+        "filesWritten": ["src/config/locations.json"]
+      },
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "step": "stories",
+      "status": "success_with_warnings",
+      "startedAt": "2026-04-30T10:00:45.000Z",
+      "finishedAt": "2026-04-30T10:01:30.000Z",
+      "summary": {
+        "totalRecords": 7,
+        "successRecords": 6,
+        "skippedRecords": 0,
+        "failedRecords": 1,
+        "filesWritten": ["src/data/content.json"]
+      },
+      "warnings": ["记录 recXXX 缺少主图，已跳过图片处理"],
+      "errors": []
+    }
+  ],
+  "summary": {
+    "totalRecords": 12,
+    "successRecords": 11,
+    "skippedRecords": 0,
+    "failedRecords": 1,
+    "locationCount": 5,
+    "storyCount": 6,
+    "filesWritten": [
+      "src/config/locations.json",
+      "src/data/content.json"
+    ]
+  },
+  "warnings": ["记录 recXXX 缺少主图，已跳过图片处理"],
+  "errors": []
+}
+```
+
+**`404 Not Found`** — No job exists with the given ID.
+
+```json
+{ "message": "Not found" }
+```
+
+### curl example
+
+```bash
+curl -X GET https://himematsu.cn/api/admin/sync/jobs/sync_20260430100000_ab12cd \
+  --cookie "admin_auth=<YOUR_SESSION_COOKIE>"
+```
+
+---
+
+## GET /api/admin/sync/jobs/:jobId/logs
+
+Returns the tail of the raw execution log for a job. Up to the last 200 lines are returned. For a job that is still `running`, polling this endpoint lets you observe progress in real time.
+
+**Authentication:** `admin_auth` cookie required.
+
+### Path parameters
+
+<ParamField path="jobId" type="string" required>
+  The job identifier. Format: `sync_{YYYYMMDDHHmmss}_{random6}`.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="lines" type="string[]" required>
+  The last up-to-200 log lines for the job. Each line includes a timestamp and step prefix, e.g. `"[2026-04-30T10:00:01.000Z] [locations] 获取飞书 token 成功"`. Empty array when no log file exists yet.
+</ResponseField>
+
+<ResponseField name="total" type="number" required>
+  Total number of lines in the full log file. Useful for detecting whether lines were truncated. `0` when no log file exists.
+</ResponseField>
+
+### Example responses
+
+**With log data:**
+
+```json
+{
+  "lines": [
+    "[2026-04-30T10:00:00.500Z] [locations] 开始同步...",
+    "[2026-04-30T10:00:01.000Z] [locations] 获取飞书 token 成功",
+    "[2026-04-30T10:00:45.000Z] [locations] 完成，写入 src/config/locations.json"
+  ],
+  "total": 156
+}
+```
+
+**No log file yet (job still queued):**
+
+```json
+{ "lines": [], "total": 0 }
+```
+
+**`404 Not Found`** — No job exists with the given ID.
+
+```json
+{ "message": "Not found" }
+```
+
+### curl example
+
+```bash
+curl -X GET https://himematsu.cn/api/admin/sync/jobs/sync_20260430100000_ab12cd/logs \
+  --cookie "admin_auth=<YOUR_SESSION_COOKIE>"
+```

@@ -1,72 +1,96 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "HNU-TimeLetter",
+  "theme": "willow",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#ec5c6c",
+    "light": "#28578d",
+    "dark": "#755c6c"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
+  "favicon": "https://media.brand.dev/4ca4b0b3-78b3-4a6e-bf2c-afeaa593c258.png",
   "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "light": "https://media.brand.dev/c96d5baf-7043-4cfa-8028-fd2f206e403a.svg",
+    "dark": "https://media.brand.dev/c96d5baf-7043-4cfa-8028-fd2f206e403a.svg"
   },
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
     "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "type": "github",
+      "href": "https://github.com/HNU-himematsu/HNU-TimeLetter"
     }
-  },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/HNU-himematsu/HNU-TimeLetter"
     }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "environment-setup"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/tech-stack",
+              "architecture/data-model",
+              "architecture/sync-system"
+            ]
+          },
+          {
+            "group": "Design",
+            "pages": [
+              "design/visual-spec",
+              "design/interaction-design",
+              "design/creation-board"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/feishu-cms",
+              "guides/deployment",
+              "guides/admin-panel"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Admin API",
+            "pages": [
+              "api/admin/sync-config",
+              "api/admin/sync-jobs",
+              "api/admin/announcement",
+              "api/admin/webhook"
+            ]
+          },
+          {
+            "group": "Frontend API",
+            "pages": [
+              "api/frontend/content",
+              "api/frontend/creation-board",
+              "api/frontend/contributors"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

@@ -1,0 +1,167 @@
+---
+title: "Technology Stack and Project Structure"
+sidebarTitle: "Tech Stack"
+description: "Full reference for the HNU-TimeLetter tech stack: Next.js 16 App Router, TypeScript, Tailwind v4, Framer Motion, Zustand, Lenis, Feishu CMS, and Aliyun OSS."
+---
+
+HNU-TimeLetter (与她的海大时光笺) is a Galgame-style interactive visual narrative built on a modern TypeScript full-stack. Every layer of the stack was chosen to serve the project's two core constraints: a rich, ceremony-driven animation experience on desktop and a lightweight stamp-collection waterfall on mobile, both fed by a single Feishu Bitable CMS with zero manual file deployments.
+
+## Framework Layer
+
+<CardGroup cols={2}>
+  <Card title="Next.js 16.2.4 — App Router" icon="layer-group">
+    Server Components, nested layouts, and file-system routing via the `app/` directory. Turbopack is the default bundler for `next dev`, cutting cold-start HMR to under 300 ms on a mid-range machine.
+  </Card>
+  <Card title="TypeScript 5+ Strict Mode" icon="code">
+    `strict: true` throughout `tsconfig.json`. All domain types live in `src/lib/types.ts` as a single source of truth; the compiler enforces every import boundary at build time.
+  </Card>
+  <Card title="React 19" icon="react">
+    The project targets React 19.2.3 and opts into the React Compiler via `babel-plugin-react-compiler`, reducing manual `useMemo` / `useCallback` boilerplate across animation-heavy components.
+  </Card>
+  <Card title="Turbopack" icon="bolt">
+    Enabled as the default Next.js dev bundler. Production builds still use Webpack via `next build` for maximum compatibility with the self-hosted server environment.
+  </Card>
+</CardGroup>
+
+## Styling
+
+<CardGroup cols={2}>
+  <Card title="Tailwind CSS v4" icon="paintbrush">
+    The v4 PostCSS plugin (`@tailwindcss/postcss`) is used instead of the legacy `tailwind.config.js` approach. Utility classes are composed with `tailwind-merge` to prevent specificity conflicts in dynamic components.
+  </Card>
+  <Card title="Radix UI / Shadcn-style Components" icon="puzzle-piece">
+    Primitive headless components from `radix-ui` underpin all accessible interactive elements. Components under `src/components/ui/` follow Shadcn conventions and **must not** have their logic modified directly — extend via wrapper components instead.
+  </Card>
+</CardGroup>
+
+**Design tokens (set in global CSS):**
+
+| Token | Value | Usage |
+|---|---|---|
+| Background | `#ece9e4` | Warm-grey paper surface across all routes |
+| Accent | `#c23643` | Wax-seal red — CTAs, active states, highlights |
+| Title font | `ChillDINGothic_SemiBold` | Local OTF, registered in `app/layout.tsx` |
+| Body font | `ZouLDFXKAJ` | Local TTF, registered in `app/layout.tsx` |
+| Viewport frame | 5 px white border + 16 px radius | Applied site-wide via `layout.tsx` wrapper |
+
+## Animation
+
+<CardGroup cols={3}>
+  <Card title="Framer Motion v12" icon="film">
+    Drives the envelope-open ceremony, full-screen transition overlay, story card stack entrance / exit, and the magnetic button physics. All variants are defined as named `AnimationConfig` objects co-located with their component.
+  </Card>
+  <Card title="@waaark/luge 0.6.x-beta" icon="scroll">
+    Scroll-driven progressive animation engine. The Luge smooth-scroll plugin is **explicitly disabled** (`useLuge.ts`) to prevent conflicts with Lenis. Only the stagger, reveal, and parallax plugins are active.
+  </Card>
+  <Card title="Lenis 1.3.x" icon="wave-square">
+    Smooth-scroll runtime active on desktop only, during the post-envelope scroll-section group. Built-in Snap is used for footer anchoring. Wrapped in `useVirtualScroll.ts`; paused automatically when the envelope overlay is visible.
+  </Card>
+</CardGroup>
+
+## State Management
+
+Global UI state is managed by a single Zustand v5 store defined in `src/lib/store.ts`.
+
+```typescript
+// src/lib/store.ts — simplified shape
+interface AppState {
+  // Envelope ceremony
+  isEnvelopeOpened: boolean;
+  setEnvelopeOpened: (v: boolean) => void;
+
+  // Full-screen transition overlay
+  isTransitioning: boolean;
+  setTransitioning: (v: boolean) => void;
+
+  // Map experience
+  selectedLocationId: string | null;
+  setSelectedLocationId: (id: string | null) => void;
+
+  // Story reading
+  currentStoryIndex: number;
+  setCurrentStoryIndex: (i: number) => void;
+}
+```
+
+<Note>
+  Zustand v5 uses the `useSyncExternalStore` API internally. Slices are **not** split into separate files — all state lives in one flat store to keep cross-slice transitions (e.g. `isEnvelopeOpened → isTransitioning`) a single atomic update.
+</Note>
+
+## External Services
+
+<CardGroup cols={3}>
+  <Card title="Feishu (Lark) Bitable" icon="database">
+    The **sole CMS data source**. All story, location, creation-board, and contributor records are authored in Feishu multi-dimensional tables. No headless CMS, no markdown files.
+  </Card>
+  <Card title="Aliyun OSS" icon="cloud">
+    All image assets are stored in an Aliyun Object Storage bucket. The sync pipeline downloads Feishu attachments, uploads them to OSS, and back-fills the OSS URL into the originating Feishu record.
+  </Card>
+  <Card title="node-schedule" icon="clock">
+    Runs inside the long-lived Node.js process (managed by PM2). Schedules automatic Feishu → JSON syncs without an external cron daemon. Initialized at app startup in `src/lib/admin/`.
+  </Card>
+</CardGroup>
+
+## Testing
+
+| Tool | Scope | Config |
+|---|---|---|
+| Playwright | E2E — route navigation, envelope ceremony, story card interactions | `tests/e2e/`, registered via `opencode.json` MCP server |
+| ESLint 9 | Static analysis — Next.js + TypeScript rule sets | `eslint.config.mjs` |
+| TypeScript compiler | Type checking with `--noEmit` | `npm run typecheck` |
+
+## Directory Structure
+
+```text
+src/
+├── app/
+│   ├── admin/              # /admin back-office (login + protected group)
+│   ├── api/admin/          # Admin APIs (auth, manual sync, scheduler)
+│   ├── creation/           # /creation creation board route
+│   ├── map/                # /map interactive map route
+│   ├── layout.tsx          # Global layout, local font registration, viewport frame
+│   ├── page.tsx            # Home page (envelope ceremony + scroll sections)
+│   ├── loading.tsx
+│   └── not-found.tsx
+├── components/
+│   ├── ui/                 # Shadcn-style primitives — DO NOT modify logic directly
+│   ├── shared/             # EnvelopeIntro · GuideLine · CustomScrollbar
+│   │                       # GlobalNav · TransitionOverlay
+│   ├── motion/             # MagneticButton · StickyCursor · useMousePosition
+│   ├── sections/           # AboutProject · AboutUs · Credits · Footer · ScrollSections
+│   ├── desktop/            # Desktop-only map components (Dev B)
+│   ├── mobile/             # Mobile stamp-book components (Dev C)
+│   └── creation/           # Creation board sticky-note waterfall
+├── lib/
+│   ├── admin/              # Back-office auth · scheduler · config read/write
+│   ├── sync/               # Three-layer sync architecture (see Sync System docs)
+│   ├── sync-service.ts     # Legacy single-file sync entry (CLI + API reuse)
+│   ├── types.ts            # Domain types — Single Source of Truth
+│   ├── store.ts            # Zustand global state
+│   ├── hooks.ts            # Shared React hooks
+│   ├── useVirtualScroll.ts # Lenis wrapper
+│   ├── useFooterSnap.ts    # Footer snap (Lenis scroll + scrollTo)
+│   ├── useLuge.ts          # Luge initializer (smooth-scroll plugin disabled)
+│   └── content.ts / utils.ts
+├── types/                  # Third-party ambient type declarations (@waaark/luge, etc.)
+├── config/                 # admin.json, locations.json — local runtime config
+├── data/                   # Sync artifacts: content.json · creation-board.json · contributors.json
+└── scripts/                # sync-feishu.ts · Feishu / OSS debug scripts
+```
+
+The repository root also contains `public/` (static assets including local fonts), `tests/e2e/` (Playwright suites), and the collaboration asset directories described below.
+
+## Compile Boundary Rules
+
+<Warning>
+  The directories `agents/`, `.opencode/agents/`, and `.trae/skills/` are **excluded from `tsconfig.json`** via the `exclude` array. Adding TypeScript files to those paths will not trigger compiler errors — they are invisible to `next build` and `npm run typecheck`.
+</Warning>
+
+| Path | Purpose | In `tsconfig`? |
+|---|---|---|
+| `src/` | All application runtime code | ✅ Included |
+| `agents/` | AI agent collaboration assets (skills, knowledge bases) | ❌ Excluded |
+| `.opencode/agents/` | OpenCode agent definitions | ❌ Excluded |
+| `.trae/skills/` | Trae IDE skill files | ❌ Excluded |
+| `opencode.json` | Local Playwright MCP server registration | ❌ Runtime-only |
+
+This separation guarantees that collaboration scaffolding never introduces spurious type errors or accidental runtime imports into the production bundle.

@@ -1,20 +1,62 @@
 ---
-title: "Introduction"
-description: "Welcome to your project"
+title: "HNU-TimeLetter: Interactive Visual Narrative for HNU Campus"
+sidebarTitle: "Home"
+description: "与她的海大时光笺 — an interactive galgame-style visual narrative built on Next.js, blending campus characters with real Hainan University locations."
 ---
 
-Write a short description of your product here. What it does, who it's for, and what they can accomplish with it.
+HNU-TimeLetter (与她的海大时光笺) is a visual storytelling website that places galgame-style characters inside real Hainan University campus locations. Visitors open a wax-sealed envelope to reveal an interactive campus map, browse character stories pinned to campus landmarks, and explore community-submitted scene proposals on the creation board.
 
-<Tip>
-  Ready to make this your own? Start by editing this page. Update your `docs.json` file to customize your site. Then fill out the [Quickstart](/quickstart) page.
-</Tip>
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Understand the project concept, architecture overview, and how all the pieces fit together.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Clone the repo, configure credentials, sync data from Feishu, and run the dev server in minutes.
+  </Card>
+  <Card title="Architecture" icon="sitemap" href="/architecture/tech-stack">
+    Explore the Next.js App Router structure, Zustand state, Framer Motion animations, and data flow.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Full reference for all public frontend APIs and the authenticated admin endpoints.
+  </Card>
+</CardGroup>
 
-<Card title="Quickstart" icon="rocket" href="/quickstart">
-  This card links to the quickstart page in your project.
-</Card>
-<Card title="Components" icon="puzzle-piece" href="https://mintlify.com/docs/components">
-  Add cards, callouts, steps, tabs, and more to design and structure your pages.
-</Card>
-<Card title="Settings" icon="gear" href="https://mintlify.com/docs/organize/settings">
-  Set your site name, branding, and navigation in the `docs.json` file.
-</Card>
+## What's Inside
+
+HNU-TimeLetter is composed of four routes, each with a distinct purpose:
+
+<CardGroup cols={2}>
+  <Card title="Home — Envelope Ritual" icon="envelope" href="/design/interaction-design">
+    The landing page presents an animated envelope. Clicking the wax seal opens it with a multi-step Framer Motion sequence, transitioning the viewer into the map experience.
+  </Card>
+  <Card title="/map — Campus Map" icon="map" href="/design/interaction-design">
+    Desktop users get an interactive SVG map with story cards. Mobile visitors see a stamp-collector waterfall feed with a static map pop-up.
+  </Card>
+  <Card title="/creation — Creation Board" icon="lightbulb" href="/design/creation-board">
+    A sticky-note waterfall of community-submitted galgame scene proposals, backed by a Feishu Bitable table and synced via webhook or manual trigger.
+  </Card>
+  <Card title="/admin — Admin Panel" icon="shield-halved" href="/guides/admin-panel">
+    Password-protected dashboard for triggering Feishu data sync, viewing job history and logs, configuring the scheduler, and managing announcements.
+  </Card>
+</CardGroup>
+
+## Getting Started
+
+<Steps>
+  <Step title="Install dependencies">
+    Requires Node.js ≥ 20. Run `npm install` from the project root.
+  </Step>
+  <Step title="Configure environment variables">
+    Copy `.env.example` to `.env.local` and fill in your Feishu app credentials, Aliyun OSS keys, and admin secrets. See the [Environment Setup](/environment-setup) guide for every variable.
+  </Step>
+  <Step title="Sync content from Feishu">
+    Run `npm run sync` to pull stories, locations, creation board entries, and contributors from Feishu Bitable into local JSON artifacts under `src/data/`.
+  </Step>
+  <Step title="Start the dev server">
+    Run `npm run dev` and open [http://localhost:3000](http://localhost:3000) to see the envelope intro.
+  </Step>
+</Steps>
+
+<Note>
+  The project ships **without mock data**. The `npm run sync` step is required before the site renders any content. Make sure your Feishu app credentials are valid and the app has been added to the target Bitable.
+</Note>

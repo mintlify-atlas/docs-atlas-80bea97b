@@ -1,0 +1,174 @@
+---
+title: "Sync Scheduler Configuration API"
+sidebarTitle: "Sync Config"
+description: "GET and PATCH /api/admin/sync/config — read and update the Feishu sync scheduler: cron expression, enabled flag, and default table keys."
+---
+
+The sync configuration API lets you inspect and update the Feishu data sync scheduler without restarting the server. You can read the current cron schedule, toggle the scheduler on or off, and change which tables are synced by default. All changes take effect immediately via hot-reload.
+
+## SyncTableKey reference
+
+Each `SyncTableKey` value maps to a Feishu Bitable table and writes to a specific JSON output file read by the frontend runtime API.
+
+| Key | Feishu Table | Output File |
+|---|---|---|
+| `locations` | 地点表 | `src/config/locations.json` |
+| `stories` | 故事表 | `src/data/content.json` |
+| `creation_headers` | 创作板-头表 | `src/data/creation-board-headers.json` |
+| `creation_board` | 创作板-主表 | `src/data/creation-board.json` |
+| `contributors` | 参与贡献名单 | `src/data/contributors.json` |
+
+---
+
+## GET /api/admin/sync/config
+
+Returns the current scheduler configuration, runtime state, available table definitions, and next scheduled run time.
+
+**Authentication:** `admin_auth` cookie required. Returns `401 Unauthorized` if absent or invalid.
+
+### Response fields
+
+<ResponseField name="config" type="object" required>
+  Persisted scheduler configuration.
+
+  <Expandable title="config fields">
+    <ResponseField name="config.enabled" type="boolean" required>
+      Whether the cron scheduler is currently enabled.
+    </ResponseField>
+    <ResponseField name="config.cron" type="string" required>
+      The cron expression that controls when automatic syncs fire (e.g. `"0 2 * * *"` for 02:00 UTC daily).
+    </ResponseField>
+    <ResponseField name="config.defaultTables" type="SyncTableKey[]" required>
+      The list of tables synced when the scheduler fires automatically. Must contain at least one entry.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="runtime" type="object" required>
+  Live scheduler state — updated as jobs run.
+
+  <Expandable title="runtime fields">
+    <ResponseField name="runtime.currentJobId" type="string | null" required>
+      Job ID of the sync task currently executing, or `null` when idle.
+    </ResponseField>
+    <ResponseField name="runtime.lastJobId" type="string | null" required>
+      Job ID of the most recently completed sync task, or `null` if no job has ever run.
+    </ResponseField>
+    <ResponseField name="runtime.lastRunAt" type="string | null" required>
+      ISO 8601 timestamp of when the last sync finished, or `null` if no job has ever run.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="availableTables" type="TableDefinition[]" required>
+  All tables the system supports. Use the `key` values when setting `defaultTables` or creating jobs.
+
+  <Expandable title="TableDefinition fields">
+    <ResponseField name="availableTables[].key" type="SyncTableKey" required>
+      The unique identifier for this table (e.g. `"locations"`).
+    </ResponseField>
+    <ResponseField name="availableTables[].label" type="string" required>
+      Human-readable display name (e.g. `"地点表"`).
+    </ResponseField>
+    <ResponseField name="availableTables[].dependsOn" type="SyncTableKey[]" required>
+      Other table keys this table depends on. Empty array means no dependencies.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="nextRunAt" type="string | null" required>
+  ISO 8601 timestamp of when the scheduler will next fire. `null` when `config.enabled` is `false`.
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "config": {
+    "enabled": true,
+    "cron": "0 2 * * *",
+    "defaultTables": ["locations", "stories", "creation_headers", "creation_board", "contributors"]
+  },
+  "runtime": {
+    "currentJobId": null,
+    "lastJobId": "sync_20260430100000_ab12cd",
+    "lastRunAt": "2026-04-30T10:00:00.000Z"
+  },
+  "availableTables": [
+    { "key": "locations",         "label": "地点表",           "dependsOn": [] },
+    { "key": "stories",           "label": "故事表",           "dependsOn": [] },
+    { "key": "creation_headers",  "label": "创作板-头表",       "dependsOn": [] },
+    { "key": "creation_board",    "label": "创作板-主表",       "dependsOn": [] },
+    { "key": "contributors",      "label": "参与贡献名单",      "dependsOn": [] }
+  ],
+  "nextRunAt": "2026-04-30T18:00:00.000Z"
+}
+```
+
+### curl example
+
+```bash
+curl -X GET https://himematsu.cn/api/admin/sync/config \
+  --cookie "admin_auth=<YOUR_SESSION_COOKIE>"
+```
+
+---
+
+## PATCH /api/admin/sync/config
+
+Updates one or more scheduler settings. All fields are optional — only include the fields you want to change. The scheduler is hot-reloaded immediately; no server restart is required.
+
+**Authentication:** `admin_auth` cookie required.
+
+### Request body
+
+<ParamField body="enabled" type="boolean">
+  Set to `true` to activate the cron scheduler, `false` to pause it. Omit to leave unchanged.
+</ParamField>
+
+<ParamField body="cron" type="string">
+  A valid cron expression with at least 5 space-separated segments (e.g. `"0 */6 * * *"` for every 6 hours). Omit to leave unchanged.
+</ParamField>
+
+<ParamField body="defaultTables" type="SyncTableKey[]">
+  Replaces the full list of tables synced by the scheduler. Must contain at least one valid `SyncTableKey` — an empty array is rejected with `400`. Omit to leave unchanged.
+</ParamField>
+
+### Responses
+
+**`200 OK`** — Returns the same structure as `GET /api/admin/sync/config`, reflecting the updated state.
+
+**`400 Bad Request`** — Returned when an unrecognised table key is supplied or the cron expression is malformed.
+
+```json
+{ "message": "不支持的同步表: unknown_table" }
+```
+
+**`401 Unauthorized`** — Missing or invalid `admin_auth` cookie.
+
+```json
+{ "message": "Unauthorized" }
+```
+
+### curl examples
+
+**Disable the scheduler:**
+
+```bash
+curl -X PATCH https://himematsu.cn/api/admin/sync/config \
+  --cookie "admin_auth=<YOUR_SESSION_COOKIE>" \
+  -H "Content-Type: application/json" \
+  -d '{ "enabled": false }'
+```
+
+**Change the cron schedule to every 6 hours and update the default tables:**
+
+```bash
+curl -X PATCH https://himematsu.cn/api/admin/sync/config \
+  --cookie "admin_auth=<YOUR_SESSION_COOKIE>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "cron": "0 */6 * * *",
+    "defaultTables": ["locations", "stories"]
+  }'
+```

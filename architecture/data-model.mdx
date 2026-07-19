@@ -1,0 +1,283 @@
+---
+title: "Data Model and Domain Types"
+sidebarTitle: "Data Model"
+description: "TypeScript domain types used in HNU-TimeLetter: Story, LocationPoint, CreationIdea, CreationEntry, CreationCard, and Contributor — all sourced from src/lib/types.ts."
+---
+
+All domain types for HNU-TimeLetter are defined in a single file — `src/lib/types.ts` — which serves as the project's **Single Source of Truth** (SSOT) for data shapes. This page describes every entity, its Feishu field mapping, the JSON artifact it ends up in, and the Zustand store slice that coordinates UI state at runtime. Reading this document alongside the [Sync System architecture](/architecture/sync-system) gives a complete picture of the journey data takes from Feishu spreadsheet to rendered page.
+
+## Data Flow Overview
+
+```
+Feishu Bitable (CMS)
+    │
+    │  npm run sync  /  POST /api/admin/sync/jobs
+    ▼
+src/lib/sync/ (orchestrator + per-table modules)
+    │  ├─ OSS upload pipeline (attachment → MD5 → OSS → back-fill URL)
+    │  └─ JSON writer (*.tmp → validate → rename)
+    ▼
+src/data/*.json  +  src/config/locations.json  (build-time artifacts)
+    │
+    │  Runtime API routes (no-store)
+    ▼
+Frontend pages  (/, /map, /creation)
+    │
+    │  src/components/creation/utils.ts
+    ▼
+CreationCard aggregation (client-side, by CardID)
+```
+
+<Note>
+  `src/data/*.json` and `src/config/locations.json` are committed to the repository. They act as build-time fallback data for Vercel Preview deployments where no sync process runs, and as hot-swappable runtime data on the self-hosted production server.
+</Note>
+
+## Entity Reference
+
+### 1. Character
+
+A `Character` represents a single Galgame-style avatar character. It corresponds to one row in the Feishu characters table. During sync, if `头像OSS_URL` is empty the pipeline automatically downloads the `角色头像` attachment, uploads it to Aliyun OSS, and back-fills the resulting URL.
+
+```typescript
+interface Character {
+  id: string;        // Feishu field: 角色ID
+  name: string;      // Feishu field: 角色名称
+  avatarUrl: string; // Feishu field: 头像OSS_URL (back-filled by sync)
+}
+```
+
+<Expandable title="Feishu field mapping — Character">
+
+| TypeScript field | Feishu field | Notes |
+|---|---|---|
+| `id` | `角色ID` | Stable string identifier set by the operator |
+| `name` | `角色名称` | Display name used in story panels |
+| `avatarUrl` | `头像OSS_URL` | Written by the sync pipeline; empty on first run until the OSS upload completes |
+
+</Expandable>
+
+**Output artifact:** `src/data/characters.json` — array of `Character`.
+
+---
+
+### 2. Story
+
+A `Story` is one exhibition record on the `/map` route. It pairs a high-resolution scene image with a character avatar and narrative text, pinned to a campus location. Character metadata (`characterName`, `avatarUrl`) is **injected by the sync layer** from the characters table rather than stored redundantly in Feishu; `locationName` is resolved at runtime from the `LocationPoint` list.
+
+```typescript
+interface Story {
+  id: string;           // Feishu record_id
+  characterId: string;  // Feishu field: 角色ID
+  characterName: string; // Injected from characters table at sync time
+  avatarUrl: string;    // Injected from characters table at sync time
+  mainImageUrl: string; // Feishu field: 大图OSS_URL (preferred) or 大图 attachment
+  content: string;      // Feishu field: 故事内容
+  author: string;       // Feishu field: 投稿人
+  locationId: string;   // Feishu field: 地点ID
+}
+```
+
+<Expandable title="Feishu field mapping — Story">
+
+| TypeScript field | Feishu field | Notes |
+|---|---|---|
+| `id` | `record_id` | Auto-assigned by Feishu |
+| `characterId` | `角色ID` | Links to the characters table |
+| `characterName` | *(injected)* | Resolved from the characters table during sync |
+| `avatarUrl` | *(injected)* | Resolved from the characters table during sync |
+| `mainImageUrl` | `大图OSS_URL` / `大图` | OSS URL preferred; raw attachment URL used as fallback |
+| `content` | `故事内容` | Multi-line story body text |
+| `author` | `投稿人` | Submitter / author display name |
+| `locationId` | `地点ID` | Must match an `id` in `locations.json` |
+
+</Expandable>
+
+**Output artifact:** `src/data/content.json` — a `LocationPoint[]` where every point embeds its matched `Story[]`.
+
+---
+
+### 3. LocationPoint
+
+`LocationPoint` is a **frontend aggregation struct**, not a flat Feishu record. It combines the coordinate data from `src/config/locations.json` with all stories whose `locationId` matches, producing the pin objects rendered on the SVG campus map.
+
+```typescript
+interface LocationPoint {
+  id: string;       // e.g. "lib-001"
+  name: string;     // e.g. "图书馆"
+  x: number;        // SVG horizontal position, 0–100 (percentage)
+  y: number;        // SVG vertical position, 0–100 (percentage)
+  stories: Story[]; // All stories whose locationId === this id
+}
+```
+
+<Expandable title="Coordinate system notes">
+
+`x` and `y` are percentage values relative to the campus SVG viewport. A value of `50` places the pin at the horizontal or vertical centre of the map. These coordinates are stored in `src/config/locations.json` and edited by the project maintainer — they are **not** pulled from Feishu.
+
+</Expandable>
+
+**Output artifact:** `src/data/content.json` — `LocationPoint[]` (stories nested inside each point).
+
+---
+
+### 4. CreationIdea
+
+`CreationIdea` is the **raw sync-layer record** for one submission in the Feishu "揭示板" (creation board) table, view "收集结果". It preserves the original field semantics exactly, including the `submitter` identity field that is stripped out before the data reaches the frontend.
+
+```typescript
+interface CreationIdea {
+  id: string;        // Feishu record_id
+  cardId: string;    // Feishu: CardID → fallback: 自动编号 → fallback: record_id
+  author: string;    // Feishu: 你的昵称 → fallback: 提交人
+  submitter: string; // Feishu: 提交人 (raw Feishu identity — NOT exposed to frontend)
+  tags: string;      // Feishu: 请选择你要添加的内容（…）
+  content: string;   // Feishu: 文本 (also holds back-filled OSS URL in image scenarios)
+  images: string[];  // Feishu: 请上传你的图片 (downloaded → uploaded to OSS)
+  createdAt: string; // Feishu: 提交时间 (ISO 8601 string)
+}
+```
+
+<Expandable title="Feishu field mapping — CreationIdea">
+
+| TypeScript field | Feishu field | Notes |
+|---|---|---|
+| `id` | `record_id` | Assigned by Feishu |
+| `cardId` | `CardID` | Business display number; fallback chain: `CardID` → `自动编号` → `record_id` |
+| `author` | `你的昵称` | Display alias; falls back to `提交人` if blank |
+| `submitter` | `提交人` | Raw Feishu submitter identity — kept in the sync layer only |
+| `tags` | `请选择你要添加的内容（…）` | Single capsule-tag string value |
+| `content` | `文本` | Free-text body; in image-only submissions the OSS URL is back-filled here |
+| `images` | `请上传你的图片` | Attachment list; each file is downloaded and re-uploaded to OSS |
+| `createdAt` | `提交时间` | Submission timestamp |
+
+</Expandable>
+
+<Note>
+  Multiple `CreationIdea` records may share the same `cardId` — this is intentional. The table is designed for repeated submission by different users contributing to the same card. **Do not deduplicate by `cardId`** at the sync stage.
+</Note>
+
+**Output artifact:** `src/data/creation-board.json` — `CreationIdea[]`.
+
+---
+
+### 5. CreationEntry
+
+`CreationEntry` is a **frontend projection** of `CreationIdea`. It is produced at page-render time by `src/components/creation/utils.ts` and is never written to disk. The only structural difference from `CreationIdea` is the omission of `submitter` — no Feishu identity is exposed client-side.
+
+```typescript
+interface CreationEntry {
+  id: string;        // CreationIdea.id
+  cardId: string;    // CreationIdea.cardId
+  author: string;    // CreationIdea.author (display alias)
+  tags: string;      // CreationIdea.tags
+  content: string;   // CreationIdea.content
+  images: string[];  // CreationIdea.images (OSS URLs)
+  createdAt: string; // CreationIdea.createdAt
+}
+```
+
+**Not written to disk.** Derived purely from `creation-board.json` at render time.
+
+---
+
+### 6. CreationCard
+
+`CreationCard` is the top-level unit rendered in the `/creation` waterfall. It does not exist in Feishu as a single record; it is assembled by grouping all `CreationIdea` entries sharing the same `cardId`, projecting each to a `CreationEntry`, and attaching the `addIdeaUrl` deep-link.
+
+```typescript
+interface CreationCard {
+  id: string;              // The shared CardID value
+  cardId: string;          // Same as id — kept explicit for clarity
+  addIdeaUrl: string;      // "Add Idea" button deep-link (Feishu form URL)
+  entries: CreationEntry[]; // All projected entries for this card, sorted by createdAt
+}
+```
+
+<Expandable title="Aggregation logic">
+
+The `utils.ts` helper in `src/components/creation/` performs the following steps at render time:
+
+1. Load `creation-board.json` → `CreationIdea[]`.
+2. Group records by `cardId`.
+3. For each group: strip `submitter`, cast to `CreationEntry[]`, sort by `createdAt` ascending.
+4. Resolve `addIdeaUrl` from the `creation-board-headers.json` artifact (keyed by `cardId`).
+5. Return `CreationCard[]` sorted by the `cardId` value.
+
+</Expandable>
+
+**Not written to disk as `CreationCard`.** Assembled from `creation-board.json` and `creation-board-headers.json`.
+
+---
+
+### 7. Contributor
+
+`Contributor` maps one row in the Feishu credits / contributors table. Field extraction uses broad Feishu field-name compatibility so the table can be renamed without breaking the sync.
+
+```typescript
+interface Contributor {
+  id: string;      // Feishu record_id
+  name: string;    // Feishu: 姓名
+  role?: string;   // Feishu: 职位 or 角色 (optional)
+  message?: string; // Feishu: 留言 / 寄语 / 感言 (optional)
+}
+```
+
+<Expandable title="Feishu field mapping — Contributor">
+
+| TypeScript field | Feishu field candidates | Notes |
+|---|---|---|
+| `id` | `record_id` | Assigned by Feishu |
+| `name` | `姓名` | Required; record skipped if blank |
+| `role` | `职位`, `角色` | First non-empty match wins |
+| `message` | `留言`, `寄语`, `感言` | First non-empty match wins |
+
+</Expandable>
+
+**Output artifact:** `src/data/contributors.json` — `Contributor[]`. Consumed by the `Credits` section on the home page.
+
+---
+
+## Artifact Summary
+
+| Artifact path | TypeScript type | Updated by |
+|---|---|---|
+| `src/config/locations.json` | `LocationCoords` (coordinate map) | `locations` sync module |
+| `src/data/characters.json` | `Character[]` | `characters` sync module |
+| `src/data/content.json` | `LocationPoint[]` | `stories` sync module |
+| `src/data/creation-board-headers.json` | `CardHeaderInfo[]` | `creation_headers` sync module |
+| `src/data/creation-board.json` | `CreationIdea[]` | `creation_board` sync module |
+| `src/data/contributors.json` | `Contributor[]` | `contributors` sync module |
+
+---
+
+## Zustand Store State
+
+Global UI state lives in `src/lib/store.ts`. All four slices are flat — no nested objects — to keep cross-slice transitions atomic.
+
+```typescript
+// src/lib/store.ts
+interface AppState {
+  // ── Envelope ceremony ──────────────────────────────────────
+  isEnvelopeOpened: boolean;
+  setEnvelopeOpened: (v: boolean) => void;
+
+  // ── Full-screen transition overlay ─────────────────────────
+  isTransitioning: boolean;
+  setTransitioning: (v: boolean) => void;
+
+  // ── Map experience — location pin selection ─────────────────
+  selectedLocationId: string | null;
+  setSelectedLocationId: (id: string | null) => void;
+
+  // ── Story reader — current card in the stack ────────────────
+  currentStoryIndex: number;
+  setCurrentStoryIndex: (i: number) => void;
+}
+```
+
+| Key | Type | Description |
+|---|---|---|
+| `isEnvelopeOpened` | `boolean` | `true` once the user completes the envelope-open gesture. Controls Lenis activation and scroll-section visibility. |
+| `isTransitioning` | `boolean` | `true` during the full-screen wax-seal overlay that bridges the home route to `/map`. Pauses all scroll and interaction. |
+| `selectedLocationId` | `string \| null` | ID of the active map pin. `null` means no pin is selected; the story panel is hidden. |
+| `currentStoryIndex` | `number` | Zero-based index of the story currently shown within the selected location's card stack. Resets to `0` when `selectedLocationId` changes. |

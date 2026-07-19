@@ -1,0 +1,109 @@
+{
+  "projectType": "frontend",
+  "projectName": "HNU-TimeLetter",
+  "projectDescription": "An interactive visual narrative website set on Hainan University's campus, blending galgame-style characters with real campus locations through an envelope-opening ritual, an interactive map, and a community creation board.",
+  "theme": "willow",
+  "primaryColor": "#ec5c6c",
+  "lightColor": "#28578d",
+  "darkColor": "#755c6c",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "environment-setup"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/tech-stack",
+              "architecture/data-model",
+              "architecture/sync-system"
+            ]
+          },
+          {
+            "group": "Design",
+            "pages": [
+              "design/visual-spec",
+              "design/interaction-design",
+              "design/creation-board"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/feishu-cms",
+              "guides/deployment",
+              "guides/admin-panel"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Admin API",
+            "pages": [
+              "api/admin/sync-config",
+              "api/admin/sync-jobs",
+              "api/admin/announcement",
+              "api/admin/webhook"
+            ]
+          },
+          {
+            "group": "Frontend API",
+            "pages": [
+              "api/frontend/content",
+              "api/frontend/creation-board",
+              "api/frontend/contributors"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Envelope-opening intro ritual with Framer Motion animations (wax seal break, letter unfold, full-screen transition)",
+    "Interactive campus map (desktop) with horizontal scroll-strip and story card stack, plus stamp-book waterfall layout (mobile)",
+    "Community creation board (/creation) displaying crowd-sourced galgame scene proposals in a sticky-note waterfall",
+    "Feishu (Lark) Bitable as the sole CMS — data synced to local JSON via npm run sync or the admin dashboard",
+    "Admin panel (/admin) with manual/scheduled sync, job history, logs, and announcement configuration",
+    "Dual-device experience: desktop interactive map vs. mobile stamp-collector feed with shared-element transitions",
+    "Aliyun OSS integration for automatic image upload and URL back-fill to Feishu records",
+    "Feishu Automation webhook endpoint for real-time creation-board updates without restarts"
+  ],
+  "publicApiSurface": [
+    "GET /api/content — locations and stories (public, no auth)",
+    "GET /api/contributors — credits list (public, no auth)",
+    "GET /api/creation-board — creation board ideas and headers (public, no auth)",
+    "GET /api/announcement-config — announcement popup config (public)",
+    "GET /api/feishu-jsapi-signature — Feishu JSAPI signature (public)",
+    "POST /api/admin/login — admin login (cookie auth)",
+    "DELETE /api/admin/login — admin logout",
+    "GET /api/admin/sync/config — read scheduler config",
+    "PATCH /api/admin/sync/config — update scheduler config",
+    "GET /api/admin/sync/jobs — list sync jobs",
+    "POST /api/admin/sync/jobs — create sync job",
+    "GET /api/admin/sync/jobs/:jobId — job detail",
+    "GET /api/admin/sync/jobs/:jobId/logs — job logs",
+    "GET /api/admin/announcement — read announcement config (admin)",
+    "PATCH /api/admin/announcement — update announcement config (admin)",
+    "POST /api/admin/sync/webhook — Feishu automation webhook (Bearer token)",
+    "npm run sync — CLI: pull Feishu data and write JSON artifacts",
+    "npm run dev / build / start — Next.js dev server and production build"
+  ]
+}

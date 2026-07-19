@@ -1,0 +1,244 @@
+---
+title: "GET /api/creation-board — Community Creation Ideas"
+sidebarTitle: "GET /api/creation-board"
+description: "Public endpoint returning community-submitted galgame scene proposals and card header metadata. No auth required. Sourced from Feishu sync."
+---
+
+The `/api/creation-board` endpoint powers the community co-creation board at `/creation`. It returns two parallel arrays: `ideas`, which are the raw community-submitted scene proposals from the Feishu 揭示板 table, and `headers`, which are the card metadata records from the companion 创作板-头表 table. The frontend groups `ideas` by `cardId` into visual `CreationCard` stacks — each card represents one proposed galgame scene, while its stacked entries represent individual community contributions to that scene.
+
+## Endpoint
+
+```
+GET /api/creation-board
+```
+
+**Authentication:** None — this is a fully public endpoint.
+
+**Query parameters:** None.
+
+---
+
+## Response — 200 OK
+
+Returns a JSON object with two top-level keys: `ideas` and `headers`.
+
+```json
+{
+  "ideas": [
+    {
+      "id": "rec_abc123",
+      "cardId": "card_01",
+      "author": "晴天",
+      "tags": "场景设计",
+      "content": "在图书馆门口设计一个傍晚相遇场景，夕阳从西侧廊柱透进来。",
+      "images": [
+        "https://oss.himematsu.cn/creation/rec_abc123_ref.png"
+      ],
+      "createdAt": "2026-04-30T10:00:00.000Z",
+      "sortOrder": 1
+    },
+    {
+      "id": "rec_def456",
+      "cardId": "card_01",
+      "author": "匿名",
+      "tags": "台词建议",
+      "content": "可以加一句「你也喜欢在这个时间来？」",
+      "images": [],
+      "createdAt": "2026-04-30T11:30:00.000Z",
+      "sortOrder": 2
+    }
+  ],
+  "headers": [
+    {
+      "cardId": "card_01",
+      "location": "图书馆",
+      "character": "姬松",
+      "sortOrder": 1
+    }
+  ]
+}
+```
+
+---
+
+## Response schema
+
+### `ideas` — CreationIdea[]
+
+<ResponseField name="ideas" type="CreationIdea[]" required>
+  Raw community-submitted idea records from the Feishu 揭示板 table, view 收集结果. Multiple records may share the same `cardId`; that is by design and must not be de-duplicated at sync time.
+
+  <Expandable title="CreationIdea fields">
+    <ResponseField name="id" type="string" required>
+      Record unique identifier, sourced from the Feishu `record_id`. Example: `"rec_abc123"`.
+    </ResponseField>
+
+    <ResponseField name="cardId" type="string" required>
+      Business card identifier used to group ideas into a single `CreationCard` on the `/creation` page. Sourced from the Feishu `CardID` field, with automatic fallback to `自动编号` and then `record_id` when the field is empty.
+    </ResponseField>
+
+    <ResponseField name="author" type="string" required>
+      Display name shown on the contribution tag. Resolved from the Feishu `你的昵称` field, falling back to `提交人` (the authenticated Feishu submitter) when the nickname is blank.
+    </ResponseField>
+
+    <ResponseField name="tags" type="string" required>
+      A single capsule tag string representing the type of contribution. Sourced from the long-label Feishu single-select field `请选择你要添加的内容（该表可重复提交，如需填写多项，请再次提交）`. Example values: `"场景设计"`, `"台词建议"`, `"参考图"`.
+    </ResponseField>
+
+    <ResponseField name="content" type="string" required>
+      Idea body text. For regular text entries this is the story or scene description. For reference-image entries (`tags === "参考图"`), the sync pipeline uploads the attachment to Aliyun OSS and back-fills the OSS URL into the Feishu `文本` field, so `content` will contain an OSS URL string in that case.
+    </ResponseField>
+
+    <ResponseField name="images" type="string[]" required>
+      List of HTTPS URLs for uploaded image attachments, hosted on Aliyun OSS. Populated from the Feishu `请上传你的图片` attachment field. Empty array `[]` when no images were attached.
+    </ResponseField>
+
+    <ResponseField name="createdAt" type="string" required>
+      ISO 8601 timestamp of when the Feishu record was submitted. Sourced from the `提交时间` field. Example: `"2026-04-30T10:00:00.000Z"`.
+    </ResponseField>
+
+    <ResponseField name="sortOrder" type="number" required>
+      Numeric sort weight used to order ideas within a card. Lower values appear first. Sourced from the sync pipeline's ordering logic against the Feishu view sort.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### `headers` — CardHeaderInfo[]
+
+<ResponseField name="headers" type="CardHeaderInfo[]" required>
+  Card metadata records from the Feishu 创作板-头表 table. Each record provides the location and character context for a group of ideas sharing the same `cardId`.
+
+  <Expandable title="CardHeaderInfo fields">
+    <ResponseField name="cardId" type="string" required>
+      Card business identifier. Must match a `cardId` value present in the `ideas` array for the header to be rendered on the `/creation` page.
+    </ResponseField>
+
+    <ResponseField name="location" type="string" required>
+      Campus location name associated with the proposed scene, for example `"图书馆"` or `"学生食堂"`.
+    </ResponseField>
+
+    <ResponseField name="character" type="string" required>
+      Galgame character name for whom the proposed scene is being designed, for example `"姬松"`.
+    </ResponseField>
+
+    <ResponseField name="sortOrder" type="number" required>
+      Numeric sort weight controlling the display order of cards in the waterfall layout. Lower values appear first.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## CreationCard aggregation pattern
+
+The `/api/creation-board` response returns data in its raw, un-aggregated form. The `/creation` page frontend — specifically `src/components/creation/utils.ts` — performs a client-side grouping step before rendering:
+
+1. **Group by `cardId`:** All `CreationIdea` records sharing the same `cardId` are collected into a single `CreationCard`.
+2. **Match header:** The corresponding `CardHeaderInfo` entry (same `cardId`) supplies the card's location and character labels.
+3. **Project to `CreationEntry`:** Each `CreationIdea` is projected to a `CreationEntry` by dropping the internal `submitter` field. All other fields are passed through unchanged.
+4. **Render:** The resulting `CreationCard` is rendered as a stacked-card widget in the waterfall layout.
+
+The resulting `CreationCard` shape used at the page layer is:
+
+```typescript
+interface CreationEntry {
+  id: string;
+  cardId: string;
+  author: string;
+  tags: string;
+  content: string;
+  images: string[];
+  createdAt: string;
+}
+
+interface CreationCard {
+  id: string;          // same as cardId
+  cardId: string;
+  addIdeaUrl: string;  // link rendered as the "新增创意" button in the card header
+  entries: CreationEntry[];
+}
+```
+
+<Note>
+  `CreationCard` and `CreationEntry` are page-layer constructs only — they are never written to disk by the sync pipeline. The canonical on-disk format is `src/data/creation-board.json` (raw `CreationIdea[]`) and `src/data/creation-board-headers.json` (raw `CardHeaderInfo[]`).
+</Note>
+
+---
+
+## TypeScript example
+
+```typescript
+interface CreationIdea {
+  id: string;
+  cardId: string;
+  author: string;
+  tags: string;
+  content: string;
+  images: string[];
+  createdAt: string;
+  sortOrder: number;
+}
+
+interface CardHeaderInfo {
+  cardId: string;
+  location: string;
+  character: string;
+  sortOrder: number;
+}
+
+interface CreationBoardResponse {
+  ideas: CreationIdea[];
+  headers: CardHeaderInfo[];
+}
+
+async function fetchCreationBoard(): Promise<CreationBoardResponse> {
+  const res = await fetch("/api/creation-board");
+  if (!res.ok) {
+    throw new Error(`Failed to fetch creation board: ${res.status}`);
+  }
+  return res.json() as Promise<CreationBoardResponse>;
+}
+
+// Group ideas by cardId
+const { ideas, headers } = await fetchCreationBoard();
+
+const cardMap = new Map<string, CreationIdea[]>();
+for (const idea of ideas) {
+  const group = cardMap.get(idea.cardId) ?? [];
+  group.push(idea);
+  cardMap.set(idea.cardId, group);
+}
+
+// Sort cards according to header sortOrder
+const sortedHeaders = [...headers].sort((a, b) => a.sortOrder - b.sortOrder);
+for (const header of sortedHeaders) {
+  const entries = cardMap.get(header.cardId) ?? [];
+  console.log(
+    `${header.character} @ ${header.location}: ${entries.length} idea(s)`
+  );
+}
+```
+
+---
+
+## Data sources
+
+This endpoint reads from two JSON files written by the Feishu sync pipeline:
+
+| File | Feishu source table | Content |
+|---|---|---|
+| `src/data/creation-board.json` | 揭示板 → 收集结果 view | Raw `CreationIdea[]` array |
+| `src/data/creation-board-headers.json` | 创作板-头表 | Raw `CardHeaderInfo[]` array |
+
+Trigger a sync of both tables (`creation_board` and `creation_headers`) to refresh both files simultaneously.
+
+<Tip>
+  Connect Feishu Automation to the webhook endpoint so the creation board updates in real time whenever a new community submission arrives. Configure a **发送 HTTP 请求** action in your Feishu automation flow with the following settings:
+
+  ```
+  POST https://himematsu.cn/api/admin/sync/webhook?tables=creation_board,creation_headers
+  Authorization: Bearer <SYNC_WEBHOOK_SECRET>
+  ```
+
+  The webhook queues a background sync job and returns `202 Accepted` immediately. The `/api/creation-board` endpoint will serve the refreshed data as soon as the job completes — no build or server restart required.
+</Tip>
