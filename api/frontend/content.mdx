@@ -1,7 +1,7 @@
 ---
-title: "GET /api/content — Locations and Stories"
+title: "GET /api/content — All Campus Locations and Stories"
 sidebarTitle: "GET /api/content"
-description: "Public endpoint returning all campus location points and their associated galgame character stories. No auth required. Data sourced from src/data/content.json."
+description: "Public endpoint serving campus map pins and their galgame character stories. No auth required. Data sourced from src/data/content.json at request time."
 ---
 
 The `/api/content` endpoint is the primary data feed for the HNU-TimeLetter interactive map. It returns every campus location pinned on the SVG campus overlay, together with all galgame-style character stories nested under each location. The data is produced by the Feishu sync pipeline and written to `src/data/content.json`; the endpoint reads that file at request time, so new stories appear immediately after a sync completes — no build or server restart is needed.

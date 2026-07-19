@@ -1,7 +1,7 @@
 ---
-title: "HNU-TimeLetter API Overview and Base URL"
+title: "HNU-TimeLetter API Overview: All Endpoints and Status Codes"
 sidebarTitle: "Overview"
-description: "Overview of all HNU-TimeLetter API endpoints: public frontend data APIs, admin management APIs (cookie auth), and the Feishu automation webhook (Bearer token)."
+description: "Overview of all HNU-TimeLetter REST API endpoints: public frontend data APIs, admin management APIs secured by cookie, and the Feishu automation webhook."
 ---
 
 The HNU-TimeLetter project exposes a set of Next.js route handler APIs under `/api`. All endpoints return JSON and are served from the same origin as the Next.js application. APIs are divided into three tiers: **public** endpoints that require no authentication, **admin** endpoints that require a valid `admin_auth` session cookie, and a **webhook** endpoint that uses Bearer token authentication for Feishu automation triggers.
@@ -21,7 +21,7 @@ All paths in this documentation are written relative to `/api`. API version: **v
 
 ## Authentication Tiers
 
-The API has two authentication tiers:
+The API has three authentication tiers:
 
 | Tier | Mechanism | Who uses it |
 |---|---|---|
@@ -173,7 +173,7 @@ Some endpoints add extra fields to the error body for programmatic handling:
 
 Public APIs (`/api/content`, `/api/contributors`, `/api/creation-board`) read directly from the `src/data/*.json` artifact files at runtime using `no-store` caching. When an admin sync job completes, it writes updated JSON files to disk — the next request to the public API immediately returns the new data. **No application rebuild or server restart is required.**
 
-```
+```text
 Feishu Bitable (source of truth)
     ↓  sync job (scheduled / manual / webhook)
 src/data/*.json  (artifact files)

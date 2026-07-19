@@ -1,7 +1,7 @@
 ---
-title: "Creation Board Design and Component Specification"
+title: "Creation Board — Design and Component Specification"
 sidebarTitle: "Creation Board"
-description: "UX and component spec for the /creation sticky-note waterfall: card layout, color system, entry stacking, CardID aggregation, and Feishu form integration."
+description: "UX and component spec for the /creation sticky-note waterfall: card layout, color scheme, entry stacking, CardID aggregation, and Feishu form integration."
 ---
 
 The Creation Board (`/creation`) is the community layer of HNU-TimeLetter — a public display wall where any member can see, browse, and extend the pool of shared galgame scene proposals that feed the project's AIGC pipeline. Unlike the main exhibition on the homepage, the Creation Board is not about finished works; it is a living draft table of creative impulses, continuously growing as the community adds new ideas on top of existing ones. The design reflects this: sticky notes on grid paper rather than a polished gallery.
@@ -84,19 +84,6 @@ interface CreationEntry {
 }
 ```
 
-### Card Header Info
-
-In addition to `creation-board.json`, `src/data/creation-board-headers.json` stores per-card header metadata. This drives the header section rendered at the top of each card:
-
-```ts
-interface CardHeaderInfo {
-  cardId: string
-  location: string    // Campus location associated with this idea thread
-  character: string   // Character name(s) referenced in the thread
-  sortOrder: number   // Controls display order in the waterfall
-}
-```
-
 ### Entry Display Rules
 
 ```
@@ -124,10 +111,6 @@ Each card looks like a **sticky note taped to a draft sketchpad**, not a polishe
 | Slight tilt | Cards may have a very small random rotation (kept within ±1–2 deg) for the bulletin-board feel, but must not impair readability |
 
 The macaron palette is constrained to low-saturation, legible pastels. High-saturation neon sticky-note walls are explicitly excluded. The color is assigned once per `CardID` and does not change between page loads (derive it deterministically from the `cardId` string).
-
-### Card Header
-
-The top section of each card renders the `CardHeaderInfo` — location, character name — giving visitors an instant topical anchor before reading any entries.
 
 ### "新增创意" Button
 
@@ -188,33 +171,26 @@ Strong elastic bounce, heavy parallax, and large-scale transforms are excluded f
 
 ## Data Source and API
 
-### Local Static Files
+### Local Static File
 
 ```
-src/data/creation-board.json          ← flat array of CreationEntry records
-src/data/creation-board-headers.json  ← array of CardHeaderInfo records
+src/data/creation-board.json   ← flat array of CreationEntry records
 ```
 
-### Read Endpoint
-
-The `/api/creation-board` GET route aggregates both files at request time and returns the full `CreationCard[]` array ready for rendering. Pages do not call the Feishu API directly.
+The `/creation` page reads `creation-board.json` directly and aggregates records by `CardID` at render time into `CreationCard[]`. There are no runtime Feishu API calls from the page.
 
 ### Sync Flow
 
 ```
 Feishu 揭示板 table
-  → sync script (extends existing sync-feishu.ts or dedicated script)
+  → sync script (extends existing sync-feishu.ts or new dedicated script,
+                 reusing existing Feishu auth and request helpers)
       → downloads image attachments
       → uploads to Alibaba Cloud OSS
       → writes OSS URLs back to 文本 field
-      → writes creation-board.json
-  → /api/creation-board reads local file
-  → /creation page renders cards
+      → writes src/data/creation-board.json
+  → /creation page reads local file and renders cards
 ```
-
-<Tip>
-The Feishu automation webhook at `/api/admin/sync/webhook` (POST) can trigger a real-time resync whenever a new record is submitted to the Feishu table. This eliminates the need for a periodic cron job during active community contribution periods — new cards appear on the site within seconds of a Feishu form submission.
-</Tip>
 
 ---
 
@@ -242,14 +218,4 @@ Route file: `src/app/creation/page.tsx`
 | **Empty** | Clear message: "当前还没有公开灵感，欢迎先在群内发起第一条共创提案" |
 | **Extra-long content** | Either card auto-expands (waterfall recalculates) or content truncates with an expand control; waterfall layout must remain stable either way |
 
----
 
-## Site Frame Compliance
-
-The Creation Board, like all routes, lives inside the site's `5px` white viewport frame. Specific requirements:
-
-- The grid-line background must not bleed outside the `16px` inner-border-radius clip.
-- Any fixed-position loading overlay (`src/app/creation/loading.tsx`) must use the `site-frame-fixed` shared class instead of raw `fixed inset-0`.
-- The waterfall container respects the `5px` frame inset on all sides.
-
-See the [Visual Spec](/design/visual-spec) for the full site-frame token values.

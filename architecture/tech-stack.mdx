@@ -1,7 +1,7 @@
 ---
-title: "Technology Stack and Project Structure"
+title: "HNU-TimeLetter Technology Stack and Project Structure"
 sidebarTitle: "Tech Stack"
-description: "Full reference for the HNU-TimeLetter tech stack: Next.js 16 App Router, TypeScript, Tailwind v4, Framer Motion, Zustand, Lenis, Feishu CMS, and Aliyun OSS."
+description: "Full reference for HNU-TimeLetter's tech stack: Next.js 16 App Router, TypeScript, Tailwind v4, Framer Motion, Zustand, Lenis, Feishu CMS, and Aliyun OSS."
 ---
 
 HNU-TimeLetter (与她的海大时光笺) is a Galgame-style interactive visual narrative built on a modern TypeScript full-stack. Every layer of the stack was chosen to serve the project's two core constraints: a rich, ceremony-driven animation experience on desktop and a lightweight stamp-collection waterfall on mobile, both fed by a single Feishu Bitable CMS with zero manual file deployments.
@@ -50,10 +50,10 @@ HNU-TimeLetter (与她的海大时光笺) is a Galgame-style interactive visual 
   <Card title="Framer Motion v12" icon="film">
     Drives the envelope-open ceremony, full-screen transition overlay, story card stack entrance / exit, and the magnetic button physics. All variants are defined as named `AnimationConfig` objects co-located with their component.
   </Card>
-  <Card title="@waaark/luge 0.6.x-beta" icon="scroll">
+  <Card title="@waaark/luge 0.6.20-beta" icon="scroll">
     Scroll-driven progressive animation engine. The Luge smooth-scroll plugin is **explicitly disabled** (`useLuge.ts`) to prevent conflicts with Lenis. Only the stagger, reveal, and parallax plugins are active.
   </Card>
-  <Card title="Lenis 1.3.x" icon="wave-square">
+  <Card title="Lenis 1.3.23" icon="wave-square">
     Smooth-scroll runtime active on desktop only, during the post-envelope scroll-section group. Built-in Snap is used for footer anchoring. Wrapped in `useVirtualScroll.ts`; paused automatically when the envelope overlay is visible.
   </Card>
 </CardGroup>
@@ -100,14 +100,6 @@ interface AppState {
     Runs inside the long-lived Node.js process (managed by PM2). Schedules automatic Feishu → JSON syncs without an external cron daemon. Initialized at app startup in `src/lib/admin/`.
   </Card>
 </CardGroup>
-
-## Testing
-
-| Tool | Scope | Config |
-|---|---|---|
-| Playwright | E2E — route navigation, envelope ceremony, story card interactions | `tests/e2e/`, registered via `opencode.json` MCP server |
-| ESLint 9 | Static analysis — Next.js + TypeScript rule sets | `eslint.config.mjs` |
-| TypeScript compiler | Type checking with `--noEmit` | `npm run typecheck` |
 
 ## Directory Structure
 

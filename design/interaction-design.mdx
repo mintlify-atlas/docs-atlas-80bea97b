@@ -1,7 +1,7 @@
 ---
-title: "Interaction Design and Page Flow"
+title: "HNU-TimeLetter Interaction Design and Full Page Flow"
 sidebarTitle: "Interaction"
-description: "Detailed UX specification for HNU-TimeLetter: envelope-opening ritual, desktop interactive map scroll-strip, mobile stamp-feed, scroll-down pages, and global nav."
+description: "UX spec for HNU-TimeLetter: envelope-opening ritual, desktop map scroll-strip, mobile stamp-feed, scroll-down pages, Zustand state, and global nav bar."
 ---
 
 Every interaction in HNU-TimeLetter is designed around the ritual of receiving and opening a personal letter. Users do not "navigate to content" — they unseal, unfold, and explore. This document specifies the full interaction model: the envelope-opening ceremony, the dual desktop/mobile experiences, the scroll-down exhibition corridor, and the persistent global navigation bar, complete with Zustand state transitions, animation parameters, and implementation notes.
@@ -34,7 +34,10 @@ The opening screen is based on a **five-column vertical grid**:
     The letter expands from its resting position to cover the full viewport. `isTransitioning` is set to `true`, activating the transition overlay before the letter reaches full size.
   </Step>
   <Step title="Transition overlay fades out">
-    The full-screen transition mask fades out. `isEnvelopeOpened` is set to `true`. The page component then dismisses the overlay after a short delay, revealing the main experience (map or stamp feed depending on device).
+    The full-screen transition mask fades out. `isEnvelopeOpened` is set to `true`. The page component then schedules a short timeout to dismiss the overlay.
+  </Step>
+  <Step title="Main experience revealed">
+    The overlay is dismissed. The main experience appears — the interactive map on desktop or the stamp-collector feed on mobile, depending on the user's device.
   </Step>
 </Steps>
 

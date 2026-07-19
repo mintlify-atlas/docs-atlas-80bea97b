@@ -1,14 +1,14 @@
 ---
-title: "Data Model and Domain Types"
+title: "HNU-TimeLetter Data Model and Domain Types Reference"
 sidebarTitle: "Data Model"
-description: "TypeScript domain types used in HNU-TimeLetter: Story, LocationPoint, CreationIdea, CreationEntry, CreationCard, and Contributor — all sourced from src/lib/types.ts."
+description: "TypeScript domain types for HNU-TimeLetter: Story, LocationPoint, CreationIdea, CreationEntry, CreationCard, and Contributor, defined in src/lib/types.ts."
 ---
 
 All domain types for HNU-TimeLetter are defined in a single file — `src/lib/types.ts` — which serves as the project's **Single Source of Truth** (SSOT) for data shapes. This page describes every entity, its Feishu field mapping, the JSON artifact it ends up in, and the Zustand store slice that coordinates UI state at runtime. Reading this document alongside the [Sync System architecture](/architecture/sync-system) gives a complete picture of the journey data takes from Feishu spreadsheet to rendered page.
 
 ## Data Flow Overview
 
-```
+```text
 Feishu Bitable (CMS)
     │
     │  npm run sync  /  POST /api/admin/sync/jobs

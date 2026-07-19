@@ -1,5 +1,5 @@
 ---
-title: "Feishu Data Sync System Architecture"
+title: "HNU-TimeLetter Feishu Data Sync System Architecture"
 sidebarTitle: "Sync System"
 description: "How HNU-TimeLetter's three-layer sync architecture pulls Feishu Bitable data, uploads images to Aliyun OSS, and writes JSON artifacts for the frontend."
 ---
@@ -12,7 +12,7 @@ The sync system is the operational backbone of HNU-TimeLetter. It provides a rel
 
 ## Three-Layer Architecture
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  TRIGGER LAYER                                              │
 │  CLI · Admin API · Scheduler · Webhook                      │
@@ -105,7 +105,7 @@ All four trigger paths call the same orchestrator entry point, ensuring consiste
 
 ### Job Lifecycle
 
-```
+```text
 queued ──► running ──► success
                   ──► partial_success
                   ──► failed
@@ -298,7 +298,7 @@ Image assets in Feishu are private attachments. The sync system downloads each a
 
 All artifact files are written atomically to prevent corrupt reads if the process crashes mid-write.
 
-```
+```text
 1. Serialize data to JSON string
 2. Write to <target>.tmp
 3. Validate the .tmp file is parseable JSON

@@ -1,7 +1,7 @@
 ---
-title: "Using the Admin Panel for Sync and Configuration"
+title: "Admin Panel: Sync, Scheduler, and Configuration Guide"
 sidebarTitle: "Admin Panel"
-description: "How to log in, trigger manual data syncs, monitor job history and logs, configure the scheduler, and manage announcements in the HNU-TimeLetter admin panel."
+description: "Log in, trigger manual syncs, monitor job history and logs, configure the scheduler, and manage announcements in the HNU-TimeLetter admin panel."
 ---
 
 The HNU-TimeLetter admin panel lives at `/admin` and provides a browser-based interface for all operational tasks: triggering Feishu data syncs, monitoring job execution, configuring the scheduler, browsing synced content, and managing the announcement popup. It is built into the Next.js application and does not require a separate service.
@@ -69,7 +69,7 @@ The dashboard has four sections:
   </Step>
 
   <Step title="Trigger the sync">
-    Click **立即同步** (Sync Now). The API returns `202 Accepted` immediately with a `jobId`. The job runs asynchronously in the background.
+    Click **同步数据** (Sync Data). The API returns `202 Accepted` immediately with a `jobId`. The job runs asynchronously in the background.
 
     <Note>
       Only one sync job can run at a time. If a job is already running, the button is disabled and shows the active `jobId`. Wait for the current job to finish before triggering a new one.
@@ -106,7 +106,7 @@ Click any job in the **最近任务** list to open its detail view. Each `SyncJo
 
 Click **查看日志** (View Logs) on a job record to fetch the last 200 lines from the job's log file. This is the fastest way to diagnose sync failures:
 
-```
+```text
 [2026-04-30T10:00:00.500Z] [locations] 开始同步...
 [2026-04-30T10:00:01.000Z] [locations] 获取飞书 token 成功
 [2026-04-30T10:00:45.000Z] [locations] 完成，写入 src/config/locations.json

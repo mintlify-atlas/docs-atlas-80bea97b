@@ -1,7 +1,7 @@
 ---
 title: "Deploy HNU-TimeLetter to Vercel or a Self-Hosted Server"
 sidebarTitle: "Deployment"
-description: "Deploy HNU-TimeLetter on Vercel for preview branches or on a self-hosted server with PM2, GitHub Actions CI, and automated Feishu sync on the release branch."
+description: "Deploy HNU-TimeLetter on Vercel for previews or on a self-hosted server with PM2, GitHub Actions CI, and automated Feishu sync on the release branch."
 ---
 
 HNU-TimeLetter supports two deployment models. **Vercel** is the simplest path for preview branches and visual review; it uses the JSON artifacts committed to the repo as build-time data. **Self-hosted with PM2** is required for production use because `node-schedule` (the sync scheduler) needs a persistent process — serverless runtimes restart between invocations and cannot maintain scheduled jobs.
@@ -21,7 +21,7 @@ Vercel is ideal for preview deployments on feature branches. The build process s
   <Step title="Set environment variables">
     In **Settings → Environment Variables**, add every variable from `.env.example`. At minimum you need:
 
-    ```
+    ```text
     FEISHU_APP_ID
     FEISHU_APP_SECRET
     FEISHU_APP_TOKEN
@@ -157,7 +157,7 @@ The included `.github/workflows/deploy.yml` automates the full pipeline on every
 1. **Checkout** + setup Node 20
 2. **Quality gates**: `npm run lint`, `npm run typecheck`, `npm audit --omit=dev`
 3. **Build**: `npm run publish` (= `npm run sync && npm run build`)
-4. **Deploy**: SCP build artifacts to server, then `pm2 reload web --update-env`
+4. **Deploy**: Pack build artifacts, upload to Aliyun OSS, then SSH into the server to pull from OSS and run `pm2 reload web --update-env`
 
 Required GitHub **Secrets** (Settings → Secrets and Variables → Actions):
 
@@ -175,9 +175,9 @@ Required GitHub **Secrets** (Settings → Secrets and Variables → Actions):
 | `ADMIN_PASSWORD` | Admin panel password |
 | `ADMIN_SESSION_SECRET` | ≥32-byte session secret |
 | `SYNC_WEBHOOK_SECRET` | Webhook auth token |
-| `SSH_PRIVATE_KEY` | SSH key for deployment |
+| `SERVER_SSH_KEY` | SSH private key for deployment |
 | `SERVER_HOST` | Deployment server hostname |
-| `SERVER_USER` | SSH username |
+| `SERVER_USERNAME` | SSH username |
 
 Optional **Variables** (Settings → Secrets and Variables → Variables):
 
@@ -201,7 +201,6 @@ Before every production deployment, run these checks:
 ```bash
 npm run lint          # ESLint
 npm run typecheck     # tsc --noEmit
-npm run test:e2e      # Playwright E2E suite
 npm audit --omit=dev  # Security audit (production deps only)
 npm run build         # Full Next.js production build
 ```

@@ -1,7 +1,7 @@
 ---
-title: "Visual Design Specification and Design Tokens"
+title: "HNU-TimeLetter Visual Design Specification — v2.0.0"
 sidebarTitle: "Visual Spec"
-description: "Color palette, typography scale, spacing, shadow, and component-level design tokens for HNU-TimeLetter's warm-paper personal-letter aesthetic."
+description: "Color palette, typography scale, border-radius, shadow, and component design tokens for HNU-TimeLetter's warm-paper personal-letter aesthetic."
 ---
 
 HNU-TimeLetter is built on the metaphor of a personal letter received and unfolded — warm-gray paper, wax seals, vintage postcard edges, and editorial white space. Every design decision flows from this core premise: the page feels like a commemorative album being turned open rather than a campus information portal. The following tokens and guidelines are the single source of truth (SSOT) for implementing that aesthetic consistently across every route and component.
@@ -33,7 +33,7 @@ All colors are defined as CSS custom properties in `src/app/globals.css` and map
 | **Ink Muted** | `#7a6664` | Dates, locations, meta information, descriptive labels |
 | **Border** | `#cbbdb5` | Card outlines, input boundaries, divider lines |
 | **Neutral Dark** | `#634725` | Stamp edges, wax-seal metallic reflection, decorative lines, badge outlines |
-| **Focus Ring** | `rgba(229,89,102,0.28)` | Keyboard focus outline, accessibility interaction ring |
+| **Focus Ring** | `rgba(229, 89, 102, 0.28)` | Keyboard focus outline, accessibility interaction ring |
 
 <Note>
 **SSOT constraint**: All color values live exclusively in `src/app/globals.css`. No component file may hardcode hex values via `bg-[#xxxxxx]`, `text-stone-*`, or any other escape hatch. Always use the semantic token classes (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `border-border`).
@@ -156,16 +156,6 @@ Excluded body combinations: `.text-intro` with `line-height: 1.5`, `.text-readin
 
 **Border opacity rule**: Regular outlines must not fall below `14%` opacity on the warm-gray background — at lower values they disappear entirely.
 
-### Site Viewport Frame
-
-The entire site is wrapped in a `5px` frame using `--site-frame-color: #fffdfd`. The outer corners are square (flush with the browser viewport), and the inner content edge is clipped to `16px` rounded corners. All `fixed inset-0` layers must use the shared `site-frame-fixed` class so they respect this inner boundary.
-
-```css
---site-frame-border-width: 5px;
---site-frame-radius:       16px;
---site-frame-color:        #fffdfd;
-```
-
 ## Animation Timing Guidelines
 
 | Category | Duration | Approach |
@@ -225,7 +215,7 @@ The 56 px-wide scroll strip that appears when the desktop map rolls up has these
 
 | File | Responsibility |
 |---|---|
-| `src/app/globals.css` | Single source of truth for all design tokens: colors, radius, shadows, typography, texture, site-frame variables |
+| `src/app/globals.css` | Single source of truth for all design tokens: colors, radius, shadows, typography, and texture |
 | `src/app/layout.tsx` | Local font loading; maps `font-serif` → `ChillDINGothic_SemiBold`, `font-sans` → `ZouLDFXKAJ` |
 
 <Note>

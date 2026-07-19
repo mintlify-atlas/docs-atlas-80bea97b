@@ -28,7 +28,7 @@ cd HNU-TimeLetter
 npm install
 ```
 
-`npm install` resolves both production dependencies (Next.js, Framer Motion, Zustand, Lenis, node-schedule, Feishu SDK, Aliyun OSS client) and dev dependencies (TypeScript, Tailwind CSS v4, ESLint, Playwright, tsx).
+`npm install` resolves both production dependencies (Next.js, Framer Motion, Zustand, Lenis, `@waaark/luge`, node-schedule, dotenv) and dev dependencies (TypeScript, Tailwind CSS v4, ESLint, tsx).
 
 <Tip>
   After install completes, run the two quality checks to verify your toolchain is wired up correctly before you add any credentials:
@@ -180,7 +180,7 @@ When you are ready to verify a production-quality build locally, run:
 npm run build
 ```
 
-This executes `next build` and type-checks the entire project. For a workflow that mirrors the CI pipeline — sync first, then build — use the combined script:
+This executes `next build`, compiling and optimising the application for production. For a workflow that mirrors the CI pipeline — sync first, then build — use the combined script:
 
 ```bash
 npm run build:with-sync   # equivalent to: npm run sync && npm run build
@@ -197,7 +197,6 @@ Additional quality gates that run in CI and are worth running locally before ope
 ```bash
 npm run lint        # ESLint — check for code style violations
 npm run typecheck   # tsc --noEmit — catch type errors without emitting output
-npm run test:e2e    # Playwright — run end-to-end test suite (requires a running server)
 npm audit --omit=dev  # Check production dependencies for known vulnerabilities
 ```
 

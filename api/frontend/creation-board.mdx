@@ -149,6 +149,7 @@ interface CreationEntry {
   content: string;
   images: string[];
   createdAt: string;
+  sortOrder: number;
 }
 
 interface CreationCard {
@@ -156,6 +157,8 @@ interface CreationCard {
   cardId: string;
   addIdeaUrl: string;  // link rendered as the "新增创意" button in the card header
   entries: CreationEntry[];
+  location?: string;   // campus location name, from the matching CardHeaderInfo
+  character?: string;  // galgame character name, from the matching CardHeaderInfo
 }
 ```
 

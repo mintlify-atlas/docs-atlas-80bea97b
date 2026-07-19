@@ -1,5 +1,5 @@
 ---
-title: "Connect Feishu Bitable as the CMS"
+title: "Feishu Bitable CMS Setup and OSS Sync Configuration"
 sidebarTitle: "Feishu CMS"
 description: "Step-by-step guide to creating a Feishu enterprise app, setting Bitable permissions, configuring OSS, and running the first data sync for HNU-TimeLetter."
 ---
@@ -39,7 +39,7 @@ HNU-TimeLetter uses Feishu (Lark) Bitable as its sole CMS. Stories, location pin
   <Step title="Collect Table and View IDs">
     From the Bitable URL you can extract the token and table IDs:
 
-    ```
+    ```text
     https://xxx.feishu.cn/base/<APP_TOKEN>?table=<TABLE_ID>&view=<VIEW_ID>
     ```
 
@@ -110,9 +110,6 @@ HNU-TimeLetter uses Feishu (Lark) Bitable as its sole CMS. Stories, location pin
 If you are setting up the Feishu tables from scratch, three scripts create the required fields automatically:
 
 ```bash
-# Create OSS file record table for metadata tracking
-npx tsx src/scripts/init-oss-table.ts
-
 # Create attachment fields (avatar, large image)
 npx tsx src/scripts/add-attachment-fields.ts
 
@@ -142,7 +139,7 @@ The frontend announcement popup embeds a Feishu document. When opened in a brows
 
 For real-time creation board updates, configure Feishu Automation to call the sync webhook whenever a new record is added:
 
-```
+```text
 POST https://your-domain.com/api/admin/sync/webhook
 Authorization: Bearer <SYNC_WEBHOOK_SECRET>
 ```

@@ -1,7 +1,7 @@
 ---
-title: "Authenticating with the Admin API"
+title: "HNU-TimeLetter: Admin Cookie Auth and Webhook Token Guide"
 sidebarTitle: "Authentication"
-description: "HNU-TimeLetter admin API uses HttpOnly session cookies. Learn how to log in, pass the admin_auth cookie, handle rate limits, and authenticate the sync webhook."
+description: "HNU-TimeLetter admin API authentication: HttpOnly session cookie login, 30-minute rate-limit lockout, and Feishu webhook Bearer token or query-param auth."
 ---
 
 The HNU-TimeLetter admin API uses two distinct authentication mechanisms: an **HttpOnly session cookie** (`admin_auth`) for all admin management endpoints, and a **Bearer token** for the Feishu Automation webhook. Public frontend data endpoints (`/api/content`, `/api/contributors`, `/api/creation-board`, `/api/announcement-config`, `/api/feishu-jsapi-signature`) require no authentication at all.
